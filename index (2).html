@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Brainrot Price Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #07080d;
+    --s1: #0f1018;
+    --s2: #181922;
+    --border: #252535;
+    --accent: #00e5ff;
+    --accent2: #ff3d71;
+    --gold: #ffd740;
+    --green: #00e676;
+    --text: #dde1ff;
+    --muted: #5a5f80;
+    --glow-cyan: rgba(0,229,255,0.12);
+    --glow-red: rgba(255,61,113,0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Mono', monospace; min-height: 100vh; }
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.07) 2px, rgba(0,0,0,0.07) 4px);
+    pointer-events: none; z-index: 9999;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; position: relative; z-index: 1; }
+
+  header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 32px; border-bottom: 1px solid var(--border); padding-bottom: 20px; }
+  .logo { font-family: 'Bebas Neue', sans-serif; font-size: 40px; letter-spacing: 3px; line-height: 1; }
+  .logo span { color: var(--accent); text-shadow: 0 0 20px var(--accent); }
+  .header-sub { font-size: 11px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; padding-bottom: 4px; }
+
+  .howto { background: var(--s1); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 10px; padding: 14px 18px; margin-bottom: 20px; font-size: 12px; line-height: 1.9; color: var(--muted); }
+  .howto strong { color: var(--accent); }
+  .howto code { background: var(--s2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; font-size: 11px; color: var(--gold); }
+
+  .cors-warn { background: rgba(255,215,64,0.05); border: 1px solid rgba(255,215,64,0.25); border-radius: 10px; padding: 14px 18px; margin-bottom: 20px; font-size: 12px; line-height: 1.9; display: none; }
+  .cors-warn.on { display: block; }
+  .cors-warn strong { color: var(--gold); }
+  .cors-warn code { color: var(--gold); background: var(--s2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; font-size: 11px; }
+
+  .add-box { background: var(--s1); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+  .add-box label { display: block; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  input { background: var(--s2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: 'DM Mono', monospace; font-size: 12px; padding: 10px 14px; outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--glow-cyan); }
+  input::placeholder { color: var(--muted); }
+  .url-in { flex: 1; min-width: 200px; }
+  .price-in { width: 160px; }
+  .btn-add { background: var(--accent); border: none; border-radius: 8px; color: #000; cursor: pointer; font-family: 'Bebas Neue', sans-serif; font-size: 16px; letter-spacing: 1px; padding: 10px 22px; transition: all 0.15s; white-space: nowrap; }
+  .btn-add:hover { background: #33ecff; transform: translateY(-1px); box-shadow: 0 4px 16px var(--glow-cyan); }
+
+  .bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
+  .bar-title { font-family: 'Bebas Neue', sans-serif; font-size: 18px; letter-spacing: 2px; color: var(--muted); }
+  .bar-title span { color: var(--accent); }
+  .btn-refresh { background: transparent; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); cursor: pointer; font-family: 'DM Mono', monospace; font-size: 11px; padding: 7px 14px; display: flex; align-items: center; gap: 6px; transition: all 0.2s; }
+  .btn-refresh:hover { border-color: var(--accent); color: var(--accent); }
+  .spin { animation: spin 1s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .alert-banner { display: none; background: rgba(255,61,113,0.06); border: 1px solid rgba(255,61,113,0.3); border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; font-size: 12px; }
+  .alert-banner.on { display: block; }
+  .alert-banner-title { font-family: 'Bebas Neue', sans-serif; font-size: 14px; letter-spacing: 2px; color: var(--accent2); margin-bottom: 8px; }
+  .alert-row { padding: 3px 0; color: var(--text); display: flex; gap: 8px; align-items: center; }
+  .alert-row::before { content: '⚠'; color: var(--accent2); }
+
+  .cards { display: flex; flex-direction: column; gap: 10px; }
+  .empty { text-align: center; padding: 64px 20px; color: var(--muted); }
+  .empty .icon { font-size: 52px; margin-bottom: 14px; }
+  .empty p { font-size: 12px; line-height: 2; }
+
+  .card { background: var(--s1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; transition: border-color 0.2s; animation: fadeUp 0.25s ease; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .card:hover { border-color: #333350; }
+  .card.danger { border-color: rgba(255,61,113,0.5); box-shadow: 0 0 20px var(--glow-red); }
+  .card.loading { opacity: 0.6; }
+
+  .card-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .card-name { font-family: 'Bebas Neue', sans-serif; font-size: 18px; letter-spacing: 1px; }
+  .tag { font-size: 10px; padding: 2px 8px; border-radius: 20px; letter-spacing: 0.5px; border: 1px solid; }
+  .tag-ok { background: rgba(0,230,118,0.08); color: var(--green); border-color: rgba(0,230,118,0.25); }
+  .tag-alert { background: rgba(255,61,113,0.1); color: var(--accent2); border-color: rgba(255,61,113,0.3); animation: blink 1.2s ease infinite; }
+  .tag-loading { background: rgba(90,95,128,0.15); color: var(--muted); border-color: var(--border); }
+  .tag-error { background: rgba(255,200,0,0.08); color: var(--gold); border-color: rgba(255,200,0,0.2); }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .card-url { font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 500px; margin-bottom: 12px; }
+  .metrics { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-end; }
+  .metric-label { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+  .metric-val { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 1px; color: var(--green); line-height: 1; }
+  .metric-val.dim { color: var(--muted); font-size: 14px; font-family: 'DM Mono', monospace; }
+  .metric-val.warn { color: var(--accent2); }
+  .metric-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  .card-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .btn-del { background: transparent; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); cursor: pointer; font-size: 13px; padding: 4px 9px; transition: all 0.15s; }
+  .btn-del:hover { border-color: var(--accent2); color: var(--accent2); }
+  .btn-check { background: transparent; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); cursor: pointer; font-family: 'DM Mono', monospace; font-size: 10px; padding: 5px 10px; transition: all 0.15s; white-space: nowrap; }
+  .btn-check:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-check:disabled { opacity: 0.4; cursor: not-allowed; }
+  .last-check { font-size: 10px; color: var(--muted); text-align: right; }
+
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--s1); border: 1px solid var(--accent); border-radius: 10px; padding: 12px 18px; font-size: 12px; max-width: 280px; z-index: 9998; transform: translateY(80px); opacity: 0; transition: all 0.3s ease; box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast-t { font-family: 'Bebas Neue', sans-serif; font-size: 14px; letter-spacing: 1px; margin-bottom: 3px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <div class="logo">BRAINROT <span>TRACKER</span></div>
+      <div style="font-size:11px;color:var(--muted);letter-spacing:1px;margin-top:4px;">eldorado.gg · steal a brainrot · v2</div>
+    </div>
+    <div class="header-sub">no api key needed</div>
+  </header>
+
+  <div class="howto">
+    <strong>CÁCH DÙNG</strong> — Tool gọi thẳng API Eldorado, <strong>không cần Gemini hay Anthropic key!</strong><br>
+    1. Vào trang listing brainrot trên Eldorado, sort theo <code>Price ↑</code><br>
+    2. Copy URL trên trình duyệt → Dán vào ô dưới đây<br>
+    3. Đặt <strong>giá cảnh báo</strong> (tuỳ chọn) → Nhấn <strong>THÊM</strong><br>
+    <strong>Ví dụ URL:</strong> <code>https://www.eldorado.gg/steal-a-brainrot-brainrots/i/259?te_v2=Gold+Gold+Gold&offerSortingCriterion=Price&isAscending=true</code>
+  </div>
+
+  <div class="cors-warn" id="corsWarn">
+    <strong>⚠ Lỗi CORS</strong> — Trình duyệt chặn request API vì file đang chạy ở <code>file://</code><br>
+    <strong>Giải pháp nhanh:</strong> Cài extension <strong>Live Server</strong> trên VS Code → Click "Go Live" → Mở file qua <code>localhost:5500</code><br>
+    Hoặc chạy: <code>python -m http.server 8080</code> rồi mở <code>http://localhost:8080</code>
+  </div>
+
+  <div class="add-box">
+    <label>Dán URL listing Eldorado</label>
+    <div class="row">
+      <input class="url-in" type="url" id="urlIn" placeholder="https://www.eldorado.gg/steal-a-brainrot-brainrots/i/259?te_v2=...">
+      <input class="price-in" type="number" id="priceIn" placeholder="Cảnh báo khi ≤ $" min="0" step="0.01">
+      <button class="btn-add" onclick="addItem()">THÊM</button>
+    </div>
+    <div style="font-size:11px;color:var(--muted)">💡 URL phải chứa <code style="color:var(--gold);background:var(--s2);padding:1px 5px;border-radius:3px">/i/259</code> (gameId của Steal a Brainrot) và các filter bạn muốn theo dõi.</div>
+  </div>
+
+  <div class="alert-banner" id="alertBanner">
+    <div class="alert-banner-title">🔔 CẢNH BÁO GIÁ THẤP</div>
+    <div id="alertList"></div>
+  </div>
+
+  <div class="bar">
+    <div class="bar-title">ĐANG THEO DÕI <span id="cnt">0</span></div>
+    <button class="btn-refresh" onclick="refreshAll()" id="refreshBtn">
+      <span id="rIcon">↻</span> Cập nhật tất cả
+    </button>
+  </div>
+
+  <div class="cards" id="cards"></div>
+</div>
+
+<div class="toast" id="toast">
+  <div class="toast-t" id="toastT"></div>
+  <div id="toastB"></div>
+</div>
+
+<script>
+let items = JSON.parse(localStorage.getItem('brt_v2') || '[]');
+
+function parseUrl(raw) {
+  try {
+    const u = new URL(raw);
+    const parts = u.pathname.split('/').filter(Boolean);
+    let gameId = null;
+    for (let i = parts.length - 1; i >= 0; i--) {
+      if (/^\d+$/.test(parts[i])) { gameId = parts[i]; break; }
+    }
+    const slug = parts[0] || '';
+    const teV2 = u.searchParams.get('te_v2');
+    const ms   = u.searchParams.get(slug + '-ms');
+    let name = slug.replace(/-/g,' ').replace(/\bi\b/gi,'').trim()
+                   .split(' ').map(w => w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
+    if (teV2) name += ' [' + teV2 + ']';
+    return { valid: !!gameId, gameId, slug, teV2, ms, name };
+  } catch { return { valid: false }; }
+}
+
+function buildApi(p) {
+  const base = 'https://www.eldorado.gg/api/offers/' + p.slug;
+  const q = new URLSearchParams({
+    gameId: p.gameId,
+    offerSortingCriterion: 'Price',
+    isAscending: 'true',
+    pageSize: 5,
+    pageIndex: 1
+  });
+  if (p.teV2) q.set('te_v2', p.teV2);
+  if (p.ms)   q.set(p.slug + '-ms', p.ms);
+  return base + '?' + q;
+}
+
+function addItem() {
+  const url = document.getElementById('urlIn').value.trim();
+  const alertPrice = parseFloat(document.getElementById('priceIn').value) || null;
+  if (!url.includes('eldorado.gg')) { toast('Lỗi', 'URL phải từ eldorado.gg', 1); return; }
+  const p = parseUrl(url);
+  if (!p.valid) { toast('Lỗi', 'Không đọc được gameId từ URL', 1); return; }
+  if (items.find(i => i.url === url)) { toast('Đã có', 'URL này đang theo dõi rồi', 1); return; }
+  const item = { id: Date.now(), url, alertPrice, name: p.name, parsed: p, price: null, count: null, lastCheck: null, loading: false, error: null };
+  items.push(item);
+  save(); render();
+  document.getElementById('urlIn').value = '';
+  document.getElementById('priceIn').value = '';
+  fetchPrice(item.id);
+}
+
+async function fetchPrice(id) {
+  const item = items.find(i => i.id === id);
+  if (!item) return;
+  item.loading = true; item.error = null;
+  render();
+  try {
+    const apiUrl = buildApi(item.parsed);
+    const res = await fetch(apiUrl, {
+      headers: { 'Accept': 'application/json' }
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const offers = data.offers || data.data || [];
+    if (!offers.length) {
+      item.price = null; item.count = 0; item.error = 'Không có listing';
+    } else {
+      const f = offers[0];
+      item.price = f?.price?.amount ?? f?.unitPrice?.amount ?? f?.totalPrice?.amount ?? null;
+      item.count = data.totalCount ?? data.total ?? offers.length;
+    }
+    item.lastCheck = new Date().toISOString();
+    document.getElementById('corsWarn').classList.remove('on');
+    if (item.alertPrice && item.price !== null && item.price <= item.alertPrice) {
+      toast('🔔 ' + item.name, '$' + item.price + ' ≤ $' + item.alertPrice, 0);
+      if (Notification.permission === 'granted')
+        new Notification('🔔 ' + item.name, { body: 'Giá $' + item.price + ' ≤ $' + item.alertPrice });
+    }
+  } catch (e) {
+    item.error = e.message;
+    if (e.message === 'Failed to fetch' || e.name === 'TypeError')
+      document.getElementById('corsWarn').classList.add('on');
+  }
+  item.loading = false;
+  save(); render();
+}
+
+async function refreshAll() {
+  if (!items.length) return;
+  const btn = document.getElementById('refreshBtn');
+  const ic = document.getElementById('rIcon');
+  ic.classList.add('spin'); btn.disabled = true;
+  for (const i of items) { await fetchPrice(i.id); await new Promise(r=>setTimeout(r,500)); }
+  ic.classList.remove('spin'); btn.disabled = false;
+}
+
+function removeItem(id) { items = items.filter(i=>i.id!==id); save(); render(); }
+function save() { localStorage.setItem('brt_v2', JSON.stringify(items)); }
+
+function ts(iso) {
+  return iso ? new Date(iso).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',second:'2-digit'}) : '—';
+}
+
+function toast(title, msg, err) {
+  const el = document.getElementById('toast');
+  document.getElementById('toastT').textContent = title;
+  document.getElementById('toastB').textContent = msg;
+  el.style.borderColor = err ? 'var(--accent2)' : 'var(--accent)';
+  document.getElementById('toastT').style.color = err ? 'var(--accent2)' : 'var(--accent)';
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(()=>el.classList.remove('show'), 3500);
+}
+
+function render() {
+  document.getElementById('cnt').textContent = items.length;
+  const alerts = items.filter(i=>i.alertPrice&&i.price!==null&&i.price<=i.alertPrice);
+  document.getElementById('alertBanner').classList.toggle('on', alerts.length>0);
+  document.getElementById('alertList').innerHTML = alerts.map(i=>
+    `<div class="alert-row">${i.name} — <strong style="color:var(--accent2)">$${i.price}</strong> ≤ <strong style="color:var(--gold)">$${i.alertPrice}</strong></div>`
+  ).join('');
+
+  const el = document.getElementById('cards');
+  if (!items.length) {
+    el.innerHTML = `<div class="empty"><div class="icon">🧠</div><p>Chưa có brainrot nào.<br>Dán URL listing ở trên để bắt đầu!</p></div>`;
+    return;
+  }
+  el.innerHTML = items.map(item => {
+    const isAlert = item.alertPrice && item.price!==null && item.price<=item.alertPrice;
+    const tag = item.loading ? `<span class="tag tag-loading">↻ checking…</span>`
+      : item.error ? `<span class="tag tag-error">⚠ ${item.error}</span>`
+      : isAlert ? `<span class="tag tag-alert">⚠ GIÁ THẤP</span>`
+      : item.price!==null ? `<span class="tag tag-ok">✓ OK</span>` : '';
+    const priceEl = item.loading
+      ? `<div class="metric-val dim">loading…</div>`
+      : item.price!==null
+        ? `<div class="metric-val ${isAlert?'warn':''}">$${item.price.toFixed(2)}</div>`
+        : `<div class="metric-val dim">—</div>`;
+    return `
+    <div class="card ${isAlert?'danger':''} ${item.loading?'loading':''}">
+      <div>
+        <div class="card-top"><span class="card-name">🧠 ${item.name}</span>${tag}</div>
+        <div class="card-url">${item.url}</div>
+        <div class="metrics">
+          <div>
+            <div class="metric-label">Giá thấp nhất</div>
+            ${priceEl}
+            ${item.count!==null?`<div class="metric-sub">${item.count} listing</div>`:''}
+          </div>
+          ${item.alertPrice?`<div><div class="metric-label">Cảnh báo ≤</div><div class="metric-val" style="font-size:20px;color:var(--gold)">$${item.alertPrice}</div></div>`:''}
+        </div>
+      </div>
+      <div class="card-actions">
+        <button class="btn-del" onclick="removeItem(${item.id})">✕</button>
+        <button class="btn-check" onclick="fetchPrice(${item.id})" ${item.loading?'disabled':''}>↻ check</button>
+        <div class="last-check">${ts(item.lastCheck)}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+render();
+if ('Notification' in window && Notification.permission==='default') Notification.requestPermission();
+setInterval(()=>{ if(items.length) refreshAll(); }, 3*60*1000);
+</script>
+</body>
+</html>
